@@ -70,6 +70,15 @@ The daemon:
 
 All of this happens in about one second after the phone confirms the pair. You should see `BT:C` on the e-ink display (mini status indicator), and the Bluetooth card shows the live IP and internet status.
 
+### If paired but no internet
+
+If the phone says "Connected" and the Pi shows `Trusted: yes` but the tether never comes up (no `BT:C` on e-ink, no IP on the dashboard):
+
+1. **On the phone**: go to Portable hotspot / Hotspot & tethering → turn **Bluetooth tethering OFF**, wait 2 seconds, turn it **back ON**
+2. The Pi will auto-connect within a few seconds
+
+This re-binds the phone's BNEP service to the new bond. It's needed most often on MIUI/Xiaomi but can happen on any Android after a fresh pair.
+
 ---
 
 ## Confirming the tether works
@@ -157,6 +166,12 @@ No. Oxigotchi uses SSP (Secure Simple Pairing) numeric comparison. The 6-digit c
 
 **Q: Can I pair multiple phones?**
 Yes. Fresh images stay discoverable after a successful tether (the new `hide_after_connect = false` default in v3.3.1+). Pair a second phone the same way. Whichever phone the daemon sees first with a matching NAP UUID will be used for auto-connect. You can bias it with `phone_name` in `/etc/oxigotchi/config.toml` to prefer a specific device.
+
+**Q: Can I hardcode my phone's MAC address?**
+Yes — set `phone_mac = "AA:BB:CC:DD:EE:FF"` in the `[bluetooth]` section of `/etc/oxigotchi/config.toml`. When set, the daemon skips NAP capability checks and name matching and connects directly to that MAC. Useful for iOS devices with randomized MACs or when you want to lock to a specific phone. If the MAC isn't found in the paired list, it falls back to `phone_name` matching.
+
+**Q: How does the daemon verify internet?**
+After connecting PAN and getting a DHCP lease, the daemon runs three checks in sequence: (1) IP is routable (not link-local 169.254.*), (2) default route goes through the PAN interface (bnep0), (3) `ping 1.1.1.1` succeeds within 3 seconds. Only if all three pass does the dashboard show `Internet: Yes`. If your phone has signal but no data, the daemon will correctly report `Connected: true` but `Internet: No`.
 
 **Q: What if I want the adapter to go invisible after pairing?**
 Set `hide_after_connect = true` in `[bluetooth]` in `/etc/oxigotchi/config.toml` and restart the daemon. The adapter will `hide()` itself after each successful connect.
